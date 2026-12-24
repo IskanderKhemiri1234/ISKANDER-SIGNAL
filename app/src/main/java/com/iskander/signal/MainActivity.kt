@@ -170,7 +170,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun requestWifiPermissions() {
-        val required = listOf(Manifest.permission.ACCESS_FINE_LOCATION)
+        val required = listOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION)
         val missing = required.filter {
             ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
         }
