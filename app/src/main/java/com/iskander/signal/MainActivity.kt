@@ -7,15 +7,14 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.net.ConnectivityManager
-import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -43,23 +42,34 @@ data class WifiPoint(
     val ssid: String,
     val signalDbm: Int,
     val frequencyMhz: Int,
-    val security: String
+    val security: String,
+    val isOpen: Boolean
+)
+
+data class ConnectionInfo(
+    val hasInternet: Boolean,
+    val transport: String,
+    val downstreamKbps: Int,
+    val upstreamKbps: Int,
+    val captivePortal: Boolean
 )
 
 class MainActivity : ComponentActivity() {
     private lateinit var wifiManager: WifiManager
     private lateinit var connectivityManager: ConnectivityManager
+
     private var wifiPoints by mutableStateOf<List<WifiPoint>>(emptyList())
     private var status by mutableStateOf("Ready — scans are user initiated")
-    private var internetStatus by mutableStateOf("Checking connectivity…")
-    private var transport by mutableStateOf("Unknown")
+    private var connection by mutableStateOf(
+        ConnectionInfo(false, "Unknown", 0, 0, false)
+    )
     private var isScanning by mutableStateOf(false)
 
     private val permissionLauncher = registerForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions()
-    ) { grants ->
-        if (grants.values.all { it }) startWifiScan()
-        else status = "Permission not granted. Wi-Fi scan unavailable."
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) startWifiScan()
+        else status = "Location permission denied. Android requires it to reveal nearby Wi-Fi scan results."
     }
 
     private val scanReceiver = object : BroadcastReceiver() {
@@ -71,18 +81,24 @@ class MainActivity : ComponentActivity() {
                 .filter { it.SSID.isNotBlank() }
                 .distinctBy { it.BSSID }
                 .sortedByDescending { it.level }
-                .map {
+                .map { result ->
+                    val capabilities = result.capabilities.orEmpty()
+                    val secured = capabilities.contains("WEP") ||
+                        capabilities.contains("WPA") ||
+                        capabilities.contains("SAE") ||
+                        capabilities.contains("OWE")
                     WifiPoint(
-                        ssid = it.SSID,
-                        signalDbm = it.level,
-                        frequencyMhz = it.frequency,
-                        security = it.capabilities.orEmpty().take(70)
+                        ssid = result.SSID,
+                        signalDbm = result.level,
+                        frequencyMhz = result.frequency,
+                        security = capabilities.ifBlank { "No security details reported" }.take(90),
+                        isOpen = !secured
                     )
                 }
             status = if (intent.getBooleanExtra(WifiManager.EXTRA_RESULTS_UPDATED, false)) {
-                "Scan complete: ${wifiPoints.size} visible network(s)"
+                "Fresh scan received: ${wifiPoints.size} visible network(s)"
             } else {
-                "Showing cached scan results: ${wifiPoints.size} network(s). Android may throttle scans."
+                "Android returned cached results: ${wifiPoints.size} network(s). Scan frequency is system controlled."
             }
         }
     }
@@ -91,14 +107,16 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         wifiManager = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
         connectivityManager = getSystemService(ConnectivityManager::class.java)
-        val scanFilter = IntentFilter(WifiManager.SCAN_RESULTS_AVAILABLE_ACTION)
-        if (Build.VERSION.SDK_INT >= 33) {
-            registerReceiver(scanReceiver, scanFilter, Context.RECEIVER_NOT_EXPORTED)
-        } else {
-            registerReceiver(scanReceiver, scanFilter)
-        }
-        refreshConnectivity()
 
+        val filter = IntentFilter(WifiManager.SCAN_RESULTS_AVAILABLE_ACTION)
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(scanReceiver, filter, Context.RECEIVER_EXPORTED)
+        } else {
+            @Suppress("DEPRECATION")
+            registerReceiver(scanReceiver, filter)
+        }
+
+        refreshConnectivity()
         setContent {
             MaterialTheme(
                 colorScheme = MaterialTheme.colorScheme.copy(
@@ -114,26 +132,41 @@ class MainActivity : ComponentActivity() {
                         item {
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text("ISKANDER SIGNAL", style = MaterialTheme.typography.headlineSmall, color = Color.White)
-                                Text("NETWORK DISCOVERY • S21 5G", color = Color(0xFF80CBC4))
+                                Text("PERSONAL NETWORK EDITION • S21 5G", color = Color(0xFF80CBC4))
+                                Text("Find and evaluate public access. This app never bypasses network authentication.", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
                             }
                         }
                         item {
                             Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1A2A30))) {
                                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Text("INTERNET STATUS", color = Color(0xFF80CBC4))
-                                    Text(internetStatus, color = Color.White, style = MaterialTheme.typography.titleMedium)
-                                    Text("Active transport: $transport", color = Color.LightGray)
-                                    OutlinedButton(onClick = ::refreshConnectivity) { Text("Refresh status") }
+                                    Text("CURRENT INTERNET", color = Color(0xFF80CBC4))
+                                    Text(
+                                        if (connection.hasInternet) "Internet validated by Android" else "No validated internet connection",
+                                        color = Color.White,
+                                        style = MaterialTheme.typography.titleMedium
+                                    )
+                                    Text("Transport: ${connection.transport}", color = Color.LightGray)
+                                    Text(
+                                        "Estimated link capacity: ↓ ${formatKbps(connection.downstreamKbps)}  ↑ ${formatKbps(connection.upstreamKbps)}",
+                                        color = Color.LightGray
+                                    )
+                                    if (connection.captivePortal) {
+                                        Text("This network may require a sign-in page. Complete it through Android's network sign-in screen.", color = Color(0xFFFFD180))
+                                    }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        OutlinedButton(onClick = ::refreshConnectivity) { Text("Refresh") }
+                                        Button(onClick = ::openInternetSettings) { Text("Choose network") }
+                                    }
                                 }
                             }
                         }
                         item {
                             Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1A2A30))) {
                                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    Text("PUBLIC WI-FI DISCOVERY", color = Color(0xFF80CBC4))
-                                    Text("Lists nearby broadcast networks only. It does not unlock or join secured networks.", color = Color.LightGray)
+                                    Text("PUBLIC WI-FI FINDER", color = Color(0xFF80CBC4))
+                                    Text("Nearby networks are listed with signal and security information. Android opens its own connection panel so you choose and authorize the network.", color = Color.LightGray)
                                     Button(
-                                        onClick = ::requestWifiPermissions,
+                                        onClick = ::requestWifiPermissionAndScan,
                                         enabled = !isScanning,
                                         modifier = Modifier.fillMaxWidth()
                                     ) { Text(if (isScanning) "Scanning…" else "Scan nearby Wi-Fi") }
@@ -142,26 +175,38 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                         item {
-                            Text("VISIBLE ACCESS POINTS (${wifiPoints.size})", color = Color.White, style = MaterialTheme.typography.titleMedium)
+                            Text("DISCOVERED ACCESS POINTS (${wifiPoints.size})", color = Color.White, style = MaterialTheme.typography.titleMedium)
                         }
                         if (wifiPoints.isEmpty()) {
-                            item { Text("No scan results yet. Enable Wi-Fi and grant the requested permission.", color = Color.LightGray) }
+                            item {
+                                Text("No results yet. Turn on Wi-Fi and location services, then scan.", color = Color.LightGray)
+                            }
                         } else {
-                            items(wifiPoints) { point ->
+                            items(wifiPoints, key = { it.ssid + it.frequencyMhz + it.signalDbm }) { point ->
                                 Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1A2A30))) {
-                                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        Text(point.ssid, color = Color.White, style = MaterialTheme.typography.titleMedium)
-                                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                            Text("${point.signalDbm} dBm", color = Color(0xFF80CBC4))
-                                            Text("${point.frequencyMhz} MHz", color = Color.LightGray)
+                                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            Text(point.ssid, color = Color.White, style = MaterialTheme.typography.titleMedium)
+                                            Text(if (point.isOpen) "OPEN" else "SECURED", color = if (point.isOpen) Color(0xFF80E0B0) else Color(0xFFFFCC80))
                                         }
+                                        Text("${point.signalDbm} dBm  •  ${point.frequencyMhz} MHz", color = Color(0xFF80CBC4))
                                         Text(point.security, color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                                        OutlinedButton(onClick = ::openInternetSettings) {
+                                            Text(if (point.isOpen) "Review and connect in Android" else "Open Android Wi-Fi settings")
+                                        }
                                     }
                                 }
                             }
                         }
                         item {
-                            Text("No credentials are collected. No network authentication is bypassed. Discovery does not itself provide internet access.", color = Color(0xFFB0BEC5), style = MaterialTheme.typography.bodySmall)
+                            Text(
+                                "Personal-device design: no hotspot sharing, no traffic interception, no password collection, and no automatic joining of unknown networks. Open hotspots may still have terms or a captive portal.",
+                                color = Color(0xFFB0BEC5),
+                                style = MaterialTheme.typography.bodySmall
+                            )
                         }
                     }
                 }
@@ -169,47 +214,83 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun requestWifiPermissions() {
-        val required = listOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION)
-        val missing = required.filter {
-            ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
+    private fun requestWifiPermissionAndScan() {
+        val permission = Manifest.permission.ACCESS_FINE_LOCATION
+        if (ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED) {
+            startWifiScan()
+        } else {
+            permissionLauncher.launch(permission)
         }
-        if (missing.isEmpty()) startWifiScan() else permissionLauncher.launch(missing.toTypedArray())
     }
 
     @Suppress("DEPRECATION")
     private fun startWifiScan() {
         if (!wifiManager.isWifiEnabled) {
-            status = "Turn on Wi-Fi in Android settings, then scan again."
+            status = "Wi-Fi is off. Turn it on in Android settings first."
             return
         }
         isScanning = true
         val started = runCatching { wifiManager.startScan() }.getOrDefault(false)
         if (!started) {
             isScanning = false
-            status = "Android did not start a fresh scan. Showing the latest available results."
+            status = "Android did not start a fresh scan. Showing latest cached results where available."
             val cached = runCatching { wifiManager.scanResults }.getOrDefault(emptyList())
-            wifiPoints = cached.filter { it.SSID.isNotBlank() }
+            wifiPoints = cached
+                .filter { it.SSID.isNotBlank() }
                 .distinctBy { it.BSSID }
                 .sortedByDescending { it.level }
-                .map { WifiPoint(it.SSID, it.level, it.frequency, it.capabilities.orEmpty().take(70)) }
+                .map { result ->
+                    val caps = result.capabilities.orEmpty()
+                    val secured = caps.contains("WEP") || caps.contains("WPA") ||
+                        caps.contains("SAE") || caps.contains("OWE")
+                    WifiPoint(result.SSID, result.level, result.frequency, caps, !secured)
+                }
         } else {
-            status = "Scan requested from Android…"
+            status = "Scan requested. Waiting for Android's Wi-Fi scan result."
         }
     }
 
     private fun refreshConnectivity() {
-        val network: Network? = connectivityManager.activeNetwork
+        val network = connectivityManager.activeNetwork
         val caps = network?.let { connectivityManager.getNetworkCapabilities(it) }
         val validated = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
-        internetStatus = if (validated) "Internet reachable" else "No validated internet connection"
-        transport = when {
+        val captive = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL) == true
+        val transport = when {
             caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true -> "Wi-Fi"
             caps?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true -> "Cellular"
             caps?.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) == true -> "Ethernet"
             caps?.hasTransport(NetworkCapabilities.TRANSPORT_BLUETOOTH) == true -> "Bluetooth"
             else -> "None / unknown"
         }
+        connection = ConnectionInfo(
+            hasInternet = validated,
+            transport = transport,
+            downstreamKbps = caps?.linkDownstreamBandwidthKbps ?: 0,
+            upstreamKbps = caps?.linkUpstreamBandwidthKbps ?: 0,
+            captivePortal = captive
+        )
+    }
+
+    private fun openInternetSettings() {
+        val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            Intent(Settings.Panel.ACTION_INTERNET_CONNECTIVITY)
+        } else {
+            Intent(Settings.ACTION_WIFI_SETTINGS)
+        }
+        runCatching { startActivity(intent) }.onFailure {
+            startActivity(Intent(Settings.ACTION_WIFI_SETTINGS))
+        }
+    }
+
+    private fun formatKbps(value: Int): String = when {
+        value <= 0 -> "unavailable"
+        value >= 1000 -> "${"%.1f".format(value / 1000.0)} Mbps"
+        else -> "$value Kbps"
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::connectivityManager.isInitialized) refreshConnectivity()
     }
 
     override fun onDestroy() {
