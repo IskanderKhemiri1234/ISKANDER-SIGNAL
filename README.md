@@ -86,4 +86,4 @@ GitHub Actions builds a debug APK on pushes to `main`, pull requests, and manual
 
 ## Privacy
 
-No Wi-Fi passwords are collected or stored. Scan results remain in app memory in this MVP. There is no analytics SDK, ad SDK, tracking service, or remote backend.
+No Wi-Fi passwords are collected or stored. Scan results remain in app memory in this MVP. The optional reachability test sends one small HTTPS request to Google's connectivity-check endpoint; it does not send the Wi-Fi name or password. There is no analytics SDK, ad SDK, tracking service, or developer-operated remote backend.
