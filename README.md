@@ -4,12 +4,14 @@ A privacy-first Android app for finding and evaluating nearby public Wi-Fi and c
 
 **Target device:** Samsung Galaxy S21 5G (non-rooted)
 **Application ID:** `com.iskander.signal`
-**Current version:** `0.2.0`
+**Current version:** `0.3.0`
 
 ## What this app does
 
 - Checks whether Android reports the current network as internet-validated.
 - Reports the active transport and Android's estimated upstream/downstream link capacity.
+- Provides an optional, user-triggered HTTPS reachability check using a tiny response (not a speed test or bulk download).
+- Labels nearby Wi-Fi signal strength as a rough guide (Excellent / Good / Fair / Weak).
 - Lets the user request a nearby Wi-Fi scan.
 - Displays visible SSIDs, signal level (dBm), frequency, and advertised security capabilities.
 - Marks networks that appear to be open based on scan metadata. "Open" does not mean free, trustworthy, or free of a captive portal.
@@ -77,11 +79,10 @@ GitHub Actions builds a debug APK on pushes to `main`, pull requests, and manual
 
 ## Roadmap
 
-1. Current: Wi-Fi discovery, open/secured classification hint, Android connection-panel handoff, connectivity validation.
-2. Add an explicit per-network quality history and reachability checks with user consent.
-3. Add a curated directory of opt-in community/public Wi-Fi gateways (no password harvesting).
-4. Add GNSS diagnostics and offline local peer-to-peer data exchange.
-5. Add automated device compatibility tests and release signing guidance.
+1. Current: Wi-Fi discovery, signal-quality hints, Android connection-panel handoff, Android connectivity validation, and optional HTTPS reachability check.
+2. Add an opt-in directory of verified public/community Wi-Fi locations using sources that permit reuse; never harvest credentials.
+3. Add consent-based local quality history without collecting passwords or transmitting SSIDs/BSSIDs.
+4. Add device compatibility tests and release-signing guidance.
 
 ## Privacy
 
