@@ -4,12 +4,13 @@ A privacy-first Android app for finding and evaluating nearby public Wi-Fi and c
 
 **Target device:** Samsung Galaxy S21 5G (non-rooted)
 **Application ID:** `com.iskander.signal`
-**Current version:** `0.3.0`
+**Current version:** `0.4.0`
 
 ## What this app does
 
 - Checks whether Android reports the current network as internet-validated.
 - Reports the active transport and Android's estimated upstream/downstream link capacity.
+- Reports Android's metered/unmetered classification, whether the active network advertises internet capability, and whether a VPN transport is active. An unmetered classification is not proof that a network is free.
 - Provides an optional, user-triggered HTTPS reachability check using a tiny response (not a speed test or bulk download).
 - Labels nearby Wi-Fi signal strength as a rough guide (Excellent / Good / Fair / Weak).
 - Lets the user request a nearby Wi-Fi scan.
@@ -79,10 +80,11 @@ GitHub Actions builds a debug APK on pushes to `main`, pull requests, and manual
 
 ## Roadmap
 
-1. Current: Wi-Fi discovery, signal-quality hints, Android connection-panel handoff, Android connectivity validation, and optional HTTPS reachability check.
-2. Add an opt-in directory of verified public/community Wi-Fi locations using sources that permit reuse; never harvest credentials.
+1. Current: Wi-Fi discovery, signal-quality hints, Android connection-panel handoff, Android connectivity validation, optional HTTPS reachability check, and metered/transport diagnostics.
+2. Build an opt-in directory of verified public/community Wi-Fi gateways with an offline cache. Initial directory sync requires an existing connection; the app cannot discover internet gateways over an offline radio link alone.
 3. Add consent-based local quality history without collecting passwords or transmitting SSIDs/BSSIDs.
-4. Add device compatibility tests and release-signing guidance.
+4. Evaluate Bluetooth PAN, Wi-Fi Direct, and community mesh only when a reachable upstream internet gateway explicitly permits sharing. These local links do not create internet access by themselves.
+5. Add device compatibility tests and release-signing guidance.
 
 ## Privacy
 
