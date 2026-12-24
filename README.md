@@ -1,47 +1,88 @@
-# ISKANDER SIGNAL NETWORK
+# ISKANDER SIGNAL NETWORK — Personal Edition
 
-Android-first connectivity discovery and diagnostics for the Samsung Galaxy S21 5G.
+A privacy-first Android app for finding and evaluating nearby public Wi-Fi and checking the phone's current internet connection.
 
-## What this first build does
+**Target device:** Samsung Galaxy S21 5G (non-rooted)
+**Application ID:** `com.iskander.signal`
+**Current version:** `0.2.0`
 
-- Reports whether Android currently has validated internet connectivity.
-- Shows the active transport (Wi-Fi, cellular, Ethernet, or other).
-- Lets the user explicitly scan nearby Wi-Fi access points when Android permissions and platform throttling allow it.
-- Shows only public scan metadata (SSID/BSSID where Android exposes them, frequency, RSSI, and security capabilities).
-- Stores no Wi-Fi passwords and never attempts to bypass captive portals, authentication, or network access controls.
-- Keeps the core diagnostics local; no account or backend is required.
+## What this app does
 
-## Important limitations
+- Checks whether Android reports the current network as internet-validated.
+- Reports the active transport and Android's estimated upstream/downstream link capacity.
+- Lets the user request a nearby Wi-Fi scan.
+- Displays visible SSIDs, signal level (dBm), frequency, and advertised security capabilities.
+- Marks networks that appear to be open based on scan metadata. "Open" does not mean free, trustworthy, or free of a captive portal.
+- Opens Android's own Internet Connectivity panel so the user can select and authorize a network.
+- Refreshes connectivity state when the app resumes.
+- Works as a local diagnostic tool; no account, cloud service, or app backend is required.
 
-This app does not create free internet from radio waves. Internet access requires an upstream gateway that permits use. It can discover and help select networks the user is authorized to use, but it cannot lawfully or technically convert private encrypted traffic or locked Wi-Fi into free internet. Mesh mode can exchange data locally; global internet requires a participating gateway with an authorized uplink.
+## What it does not do
 
-Android and device firmware restrict Wi-Fi scanning frequency and visibility. Results vary by Android version, permissions, location settings, and hardware.
+This app does **not** generate internet access from radio waves. A usable internet connection requires an upstream gateway that allows access. It does not crack Wi-Fi passwords, bypass captive portals, evade paid access, impersonate subscribers, intercept traffic, or circumvent carrier restrictions.
+
+Android intentionally controls Wi-Fi scanning frequency and network joining. This app does not silently join unknown networks. The user selects the access point in Android's system UI and completes any required sign-in or terms of use.
+
+An open Wi-Fi access point may still:
+- require a browser sign-in or voucher,
+- have terms of use or usage limits,
+- be isolated from other devices,
+- have no working internet uplink,
+- be unsafe for sensitive activity.
+
+Use HTTPS apps and avoid entering sensitive information on untrusted public Wi-Fi.
+
+## Personal-device design
+
+The app is a client for this phone only. It does not enable hotspot sharing, provide a proxy/VPN gateway to other devices, or relay another person's connection.
 
 ## Build
 
-Open this repository in Android Studio (JDK 17, Android SDK 35), or run:
+Requirements:
+- JDK 17
+- Android SDK Platform 35
+- Gradle 8.9 (GitHub Actions installs it)
+
+Build locally:
 
 ```bash
-gradle assembleDebug
+gradle --no-daemon assembleDebug
 ```
 
-The APK is generated at `app/build/outputs/apk/debug/app-debug.apk`.
+APK output:
 
-GitHub Actions builds the debug APK on pushes and pull requests and uploads it as an artifact.
+```
+app/build/outputs/apk/debug/app-debug.apk
+```
 
-## Package
+GitHub Actions builds a debug APK on pushes to `main`, pull requests, and manual workflow dispatch. Download the artifact named `iskander-signal-debug-apk` from the Actions run.
 
-`com.iskander.signal`
+## Install on Samsung S21 5G
+
+1. Download the APK artifact from a successful GitHub Actions run.
+2. Transfer it to the S21 and open it.
+3. Allow installation from that source if Android asks.
+4. Enable Wi-Fi and Location services.
+5. Open ISKANDER SIGNAL and grant location permission when requesting a Wi-Fi scan.
+6. Tap **Scan nearby Wi-Fi**.
+7. Tap **Review and connect in Android** for an access point, then select it in Android's connectivity panel. Complete any portal sign-in yourself.
+8. Return to the app and tap **Refresh** to check whether Android validates internet access.
+
+## Permissions
+
+- `INTERNET`: Android networking capability (the app does not send data to a developer server).
+- `ACCESS_NETWORK_STATE`: inspect current connectivity.
+- `ACCESS_WIFI_STATE` / `CHANGE_WIFI_STATE`: request and read Wi-Fi scans.
+- `ACCESS_FINE_LOCATION`: Android requires location permission to expose nearby Wi-Fi scan results on supported versions. Scan results are processed locally.
 
 ## Roadmap
 
-1. Connectivity and Wi-Fi diagnostics (current MVP).
-2. GNSS satellite status and measurements with explicit runtime permissions.
-3. Bluetooth LE discovery with user-initiated scans and privacy safeguards.
-4. Offline local peer-to-peer exchange (Wi-Fi Direct / Nearby Connections evaluation).
-5. Community gateway directory based on opt-in, published gateway information.
-6. Signal-quality history and on-device anomaly analysis.
+1. Current: Wi-Fi discovery, open/secured classification hint, Android connection-panel handoff, connectivity validation.
+2. Add an explicit per-network quality history and reachability checks with user consent.
+3. Add a curated directory of opt-in community/public Wi-Fi gateways (no password harvesting).
+4. Add GNSS diagnostics and offline local peer-to-peer data exchange.
+5. Add automated device compatibility tests and release signing guidance.
 
 ## Privacy
 
-No credentials are collected. No traffic is intercepted. Network discovery is user initiated. The app does not run a hidden VPN or proxy.
+No Wi-Fi passwords are collected or stored. Scan results remain in app memory in this MVP. There is no analytics SDK, ad SDK, tracking service, or remote backend.
