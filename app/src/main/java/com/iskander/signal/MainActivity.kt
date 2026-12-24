@@ -91,7 +91,12 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         wifiManager = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
         connectivityManager = getSystemService(ConnectivityManager::class.java)
-        registerReceiver(scanReceiver, IntentFilter(WifiManager.SCAN_RESULTS_AVAILABLE_ACTION))
+        val scanFilter = IntentFilter(WifiManager.SCAN_RESULTS_AVAILABLE_ACTION)
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(scanReceiver, scanFilter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            registerReceiver(scanReceiver, scanFilter)
+        }
         refreshConnectivity()
 
         setContent {
@@ -165,10 +170,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun requestWifiPermissions() {
-        val required = mutableListOf(Manifest.permission.ACCESS_FINE_LOCATION)
-        if (Build.VERSION.SDK_INT >= 33) {
-            required += Manifest.permission.NEARBY_WIFI_DEVICES
-        }
+        val required = listOf(Manifest.permission.ACCESS_FINE_LOCATION)
         val missing = required.filter {
             ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
         }
