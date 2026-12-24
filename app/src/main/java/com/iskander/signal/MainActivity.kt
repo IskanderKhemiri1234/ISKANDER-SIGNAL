@@ -164,6 +164,7 @@ class MainActivity : ComponentActivity() {
                                         Text(if (isProbing) "Testing…" else "Test internet reachability")
                                     }
                                     Text(reachabilityStatus, color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                                    Text("Privacy: this optional test contacts Google’s connectivity-check endpoint once; it does not send your Wi-Fi name or password.", color = Color(0xFFB0BEC5), style = MaterialTheme.typography.bodySmall)
                                 }
                             }
                         }
