@@ -57,6 +57,9 @@ data class PublicGateway(
     val source: String
 )
 
+private fun normalizeNetworkName(value: String): String =
+    value.trim().removeSurrounding("\"").trim().lowercase()
+
 private val offlinePublicGateways = listOf(
     PublicGateway(
         name = "Tanger Med Passenger Port",
@@ -149,6 +152,11 @@ class MainActivity : ComponentActivity() {
                 )
             ) {
                 Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF0E171B)) {
+                    val matchedGateways = offlinePublicGateways.filter { gateway ->
+                        wifiPoints.any { point ->
+                            normalizeNetworkName(point.ssid) == normalizeNetworkName(gateway.networkName)
+                        }
+                    }
                     LazyColumn(
                         modifier = Modifier.fillMaxSize().padding(18.dp),
                         verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -233,6 +241,23 @@ class MainActivity : ComponentActivity() {
                                             Text("Open Android Wi-Fi settings")
                                         }
                                         Text("Official information: Tanger Med Passagers website", color = Color(0xFFB0BEC5), style = MaterialTheme.typography.bodySmall)
+                                    }
+                                }
+                            }
+                        }
+                        if (matchedGateways.isNotEmpty()) {
+                            item {
+                                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17352F))) {
+                                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Text("OFFICIAL DIRECTORY MATCH", color = Color(0xFF80E0B0), style = MaterialTheme.typography.titleMedium)
+                                        matchedGateways.forEach { gateway ->
+                                            Text(gateway.name, color = Color.White)
+                                            Text("The visible Wi-Fi name matches the saved official directory entry: ${gateway.networkName}.", color = Color.LightGray)
+                                            Text("The operator lists this service as free at the stated venue. A matching name alone does not prove that this access point is genuine, that you are at the venue, or that internet access currently works. Verify the venue and any sign-in terms before connecting.", color = Color(0xFFFFD180), style = MaterialTheme.typography.bodySmall)
+                                            OutlinedButton(onClick = ::openInternetSettings, modifier = Modifier.fillMaxWidth()) {
+                                                Text("Review this network in Android")
+                                            }
+                                        }
                                     }
                                 }
                             }
