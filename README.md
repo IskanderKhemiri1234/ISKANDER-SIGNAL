@@ -4,7 +4,7 @@ A privacy-first Android app for finding and evaluating nearby public Wi-Fi and c
 
 **Target device:** Samsung Galaxy S21 5G (non-rooted)
 **Application ID:** `com.iskander.signal`
-**Current version:** `0.5.0`
+**Current version:** `0.6.0`
 
 ## What this app does
 
@@ -17,6 +17,7 @@ A privacy-first Android app for finding and evaluating nearby public Wi-Fi and c
 - Displays visible SSIDs, signal level (dBm), frequency, and advertised security capabilities.
 - Marks networks that appear to be open based on scan metadata. "Open" does not mean free, trustworthy, or free of a captive portal.
 - Opens Android's own Internet Connectivity panel so the user can select and authorize a network.
+- Matches visible Wi-Fi scan names against the saved official gateway directory and highlights exact matches. This is a name match only, not cryptographic verification of the hotspot.
 - Includes a small offline public-gateway directory. The initial Tangier entry is Tanger Med Passenger Port; the port operator states that Wi-Fi is free in all port areas under `TANGER MED FREE WIFI`. This is an official directory lead, not a live check of signal or service availability. [Official source](https://www.tangermed-passagers.com/en/services/public-wifi).
 - Provides a shortcut to Android data-usage settings so the user can enable Data Saver and review mobile-data use.
 - Refreshes connectivity state when the app resumes.
@@ -82,7 +83,7 @@ GitHub Actions builds a debug APK on pushes to `main`, pull requests, and manual
 
 ## Roadmap
 
-1. Current: Wi-Fi discovery, signal-quality hints, Android connection-panel handoff, Android connectivity validation, optional HTTPS reachability check, metered/transport diagnostics, Android data-usage shortcut, and an offline public-gateway directory seed.
+1. Current: Wi-Fi discovery, official directory SSID matching, signal-quality hints, Android connection-panel handoff, Android connectivity validation, optional HTTPS reachability check, metered/transport diagnostics, Android data-usage shortcut, and an offline public-gateway directory seed.
 2. Expand the offline directory with additional locations only after verifying official access terms and exact locations; add user-approved updates when a connection is available.
 3. Add consent-based local quality history without collecting passwords or transmitting SSIDs/BSSIDs.
 4. Evaluate Bluetooth PAN, Wi-Fi Direct, and community mesh only when a reachable upstream internet gateway explicitly permits sharing. These local links do not create internet access by themselves.
