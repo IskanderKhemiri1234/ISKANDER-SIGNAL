@@ -49,6 +49,24 @@ data class WifiPoint(
     val isOpen: Boolean
 )
 
+data class PublicGateway(
+    val name: String,
+    val location: String,
+    val networkName: String,
+    val access: String,
+    val source: String
+)
+
+private val offlinePublicGateways = listOf(
+    PublicGateway(
+        name = "Tanger Med Passenger Port",
+        location = "All passenger port areas — Tanger Med",
+        networkName = "TANGER MED FREE WIFI",
+        access = "Official port information says Wi-Fi is free in all port areas. Availability and sign-in requirements can change; connect only while on site and follow the portal terms.",
+        source = "https://www.tangermed-passagers.com/en/services/public-wifi"
+    )
+)
+
 data class ConnectionInfo(
     val hasInternet: Boolean,
     val transport: String,
@@ -179,6 +197,9 @@ class MainActivity : ComponentActivity() {
                                     OutlinedButton(onClick = ::testInternetReachability, enabled = !isProbing, modifier = Modifier.fillMaxWidth()) {
                                         Text(if (isProbing) "Testing…" else "Test internet reachability")
                                     }
+                                    OutlinedButton(onClick = ::openDataUsageSettings, modifier = Modifier.fillMaxWidth()) {
+                                        Text("Open Android data-usage settings")
+                                    }
                                     Text(reachabilityStatus, color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
                                     Text("Privacy: this optional test contacts Google’s connectivity-check endpoint once; it does not send your Wi-Fi name or password.", color = Color(0xFFB0BEC5), style = MaterialTheme.typography.bodySmall)
                                 }
@@ -195,6 +216,24 @@ class MainActivity : ComponentActivity() {
                                         modifier = Modifier.fillMaxWidth()
                                     ) { Text(if (isScanning) "Scanning…" else "Scan nearby Wi-Fi") }
                                     Text(status, color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                        }
+                        item {
+                            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1A2A30))) {
+                                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text("OFFLINE PUBLIC GATEWAY DIRECTORY", color = Color(0xFF80CBC4))
+                                    Text("Saved access information — available even when your SIM has no data. It is a lead, not a live availability check.", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                                    offlinePublicGateways.forEach { gateway ->
+                                        Text(gateway.name, color = Color.White, style = MaterialTheme.typography.titleMedium)
+                                        Text(gateway.location, color = Color.LightGray)
+                                        Text("Wi-Fi name: ${gateway.networkName}", color = Color(0xFF80E0B0))
+                                        Text(gateway.access, color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                                        OutlinedButton(onClick = ::openInternetSettings, modifier = Modifier.fillMaxWidth()) {
+                                            Text("Open Android Wi-Fi settings")
+                                        }
+                                        Text("Official information: Tanger Med Passagers website", color = Color(0xFFB0BEC5), style = MaterialTheme.typography.bodySmall)
+                                    }
                                 }
                             }
                         }
@@ -333,6 +372,11 @@ class MainActivity : ComponentActivity() {
             isMetered = runCatching { connectivityManager.isActiveNetworkMetered }.getOrDefault(true),
             isVpn = caps?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
         )
+    }
+
+    private fun openDataUsageSettings() {
+        runCatching { startActivity(Intent(Settings.ACTION_DATA_USAGE_SETTINGS)) }
+            .onFailure { status = "Open Android Settings and search for Data Saver / Data usage." }
     }
 
     private fun openInternetSettings() {
