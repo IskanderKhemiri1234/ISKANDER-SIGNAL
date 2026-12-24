@@ -37,6 +37,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.concurrent.Executors
 
 data class WifiPoint(
     val ssid: String,
@@ -64,6 +67,9 @@ class MainActivity : ComponentActivity() {
         ConnectionInfo(false, "Unknown", 0, 0, false)
     )
     private var isScanning by mutableStateOf(false)
+    private var isProbing by mutableStateOf(false)
+    private var reachabilityStatus by mutableStateOf("Not tested yet — run a test only when you choose.")
+    private val probeExecutor = Executors.newSingleThreadExecutor()
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -83,10 +89,7 @@ class MainActivity : ComponentActivity() {
                 .sortedByDescending { it.level }
                 .map { result ->
                     val capabilities = result.capabilities.orEmpty()
-                    val secured = capabilities.contains("WEP") ||
-                        capabilities.contains("WPA") ||
-                        capabilities.contains("SAE") ||
-                        capabilities.contains("OWE")
+                    val secured = listOf("WEP", "WPA", "RSN", "SAE", "OWE", "EAP").any { capabilities.contains(it) }
                     WifiPoint(
                         ssid = result.SSID,
                         signalDbm = result.level,
@@ -157,6 +160,10 @@ class MainActivity : ComponentActivity() {
                                         OutlinedButton(onClick = ::refreshConnectivity) { Text("Refresh") }
                                         Button(onClick = ::openInternetSettings) { Text("Choose network") }
                                     }
+                                    OutlinedButton(onClick = ::testInternetReachability, enabled = !isProbing, modifier = Modifier.fillMaxWidth()) {
+                                        Text(if (isProbing) "Testing…" else "Test internet reachability")
+                                    }
+                                    Text(reachabilityStatus, color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
                                 }
                             }
                         }
@@ -192,7 +199,7 @@ class MainActivity : ComponentActivity() {
                                             Text(point.ssid, color = Color.White, style = MaterialTheme.typography.titleMedium)
                                             Text(if (point.isOpen) "OPEN" else "SECURED", color = if (point.isOpen) Color(0xFF80E0B0) else Color(0xFFFFCC80))
                                         }
-                                        Text("${point.signalDbm} dBm  •  ${point.frequencyMhz} MHz", color = Color(0xFF80CBC4))
+                                        Text("${point.signalDbm} dBm (${signalQuality(point.signalDbm)})  •  ${point.frequencyMhz} MHz", color = Color(0xFF80CBC4))
                                         Text(point.security, color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
                                         OutlinedButton(onClick = ::openInternetSettings) {
                                             Text(if (point.isOpen) "Review and connect in Android" else "Open Android Wi-Fi settings")
@@ -241,12 +248,49 @@ class MainActivity : ComponentActivity() {
                 .sortedByDescending { it.level }
                 .map { result ->
                     val caps = result.capabilities.orEmpty()
-                    val secured = caps.contains("WEP") || caps.contains("WPA") ||
-                        caps.contains("SAE") || caps.contains("OWE")
+                    val secured = listOf("WEP", "WPA", "RSN", "SAE", "OWE", "EAP").any { caps.contains(it) }
                     WifiPoint(result.SSID, result.level, result.frequency, caps, !secured)
                 }
         } else {
             status = "Scan requested. Waiting for Android's Wi-Fi scan result."
+        }
+    }
+
+    private fun signalQuality(dbm: Int): String = when {
+        dbm >= -55 -> "Excellent"
+        dbm >= -67 -> "Good"
+        dbm >= -75 -> "Fair"
+        else -> "Weak"
+    }
+
+    private fun testInternetReachability() {
+        if (isProbing) return
+        isProbing = true
+        reachabilityStatus = "Checking a small HTTPS response (no speed test or bulk download)…"
+        probeExecutor.execute {
+            val result = runCatching {
+                val http = (URL("https://connectivitycheck.gstatic.com/generate_204").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 5000
+                    readTimeout = 5000
+                    instanceFollowRedirects = false
+                    useCaches = false
+                }
+                try {
+                    val code = http.responseCode
+                    when (code) {
+                        204 -> "Reachability check passed: HTTPS endpoint returned 204. This confirms this test endpoint was reachable, not overall speed or unrestricted access."
+                        in 300..399 -> "The test endpoint redirected (HTTP $code). A sign-in portal or network policy may be involved."
+                        else -> "Endpoint responded with HTTP $code. Android validation remains the primary connection indicator."
+                    }
+                } finally {
+                    http.disconnect()
+                }
+            }.getOrElse { "Reachability test failed: ${it.javaClass.simpleName}. Check the active connection and try again." }
+            runOnUiThread {
+                reachabilityStatus = result
+                isProbing = false
+            }
         }
     }
 
@@ -295,6 +339,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         runCatching { unregisterReceiver(scanReceiver) }
+        probeExecutor.shutdownNow()
         super.onDestroy()
     }
 }
