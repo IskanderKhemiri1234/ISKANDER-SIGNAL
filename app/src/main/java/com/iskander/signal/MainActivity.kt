@@ -54,7 +54,10 @@ data class ConnectionInfo(
     val transport: String,
     val downstreamKbps: Int,
     val upstreamKbps: Int,
-    val captivePortal: Boolean
+    val captivePortal: Boolean,
+    val hasInternetCapability: Boolean,
+    val isMetered: Boolean,
+    val isVpn: Boolean
 )
 
 class MainActivity : ComponentActivity() {
@@ -64,7 +67,7 @@ class MainActivity : ComponentActivity() {
     private var wifiPoints by mutableStateOf<List<WifiPoint>>(emptyList())
     private var status by mutableStateOf("Ready — scans are user initiated")
     private var connection by mutableStateOf(
-        ConnectionInfo(false, "Unknown", 0, 0, false)
+        ConnectionInfo(false, "Unknown", 0, 0, false, false, true, false)
     )
     private var isScanning by mutableStateOf(false)
     private var isProbing by mutableStateOf(false)
@@ -150,8 +153,21 @@ class MainActivity : ComponentActivity() {
                                     )
                                     Text("Transport: ${connection.transport}", color = Color.LightGray)
                                     Text(
+                                        "Android network classification: ${if (connection.isMetered) "Metered" else "Reported unmetered"}",
+                                        color = if (connection.isMetered) Color(0xFFFFCC80) else Color(0xFF80E0B0)
+                                    )
+                                    Text(
+                                        "Internet capability: ${if (connection.hasInternetCapability) "Available" else "Not reported"} • VPN: ${if (connection.isVpn) "Active" else "Not detected"}",
+                                        color = Color.LightGray
+                                    )
+                                    Text(
                                         "Estimated link capacity: ↓ ${formatKbps(connection.downstreamKbps)}  ↑ ${formatKbps(connection.upstreamKbps)}",
                                         color = Color.LightGray
+                                    )
+                                    Text(
+                                        "Important: “unmetered” is an Android billing classification, not proof that access is free.",
+                                        color = Color(0xFFFFD180),
+                                        style = MaterialTheme.typography.bodySmall
                                     )
                                     if (connection.captivePortal) {
                                         Text("This network may require a sign-in page. Complete it through Android's network sign-in screen.", color = Color(0xFFFFD180))
@@ -312,7 +328,10 @@ class MainActivity : ComponentActivity() {
             transport = transport,
             downstreamKbps = caps?.linkDownstreamBandwidthKbps ?: 0,
             upstreamKbps = caps?.linkUpstreamBandwidthKbps ?: 0,
-            captivePortal = captive
+            captivePortal = captive,
+            hasInternetCapability = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true,
+            isMetered = runCatching { connectivityManager.isActiveNetworkMetered }.getOrDefault(true),
+            isVpn = caps?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
         )
     }
 
